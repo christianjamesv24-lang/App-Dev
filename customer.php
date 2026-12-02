@@ -183,7 +183,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_review'])) {
             </div>
             <div class="products-grid" id="productsGrid">
                 <?php 
-                $products = $conn->query("SELECT * FROM products ORDER BY date_added DESC");
+                $products = $conn->query("SELECT " . PRODUCT_COLUMNS . " FROM products ORDER BY date_added DESC");
                 while ($product = $products->fetch_assoc()): 
                 // Get reviews for this product
                 $reviews = $conn->query("SELECT AVG(rating) as avg_rating, COUNT(*) as count FROM reviews WHERE product_id = {$product['id']}");
@@ -192,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_review'])) {
                 $review_count = $review_data['count'] ?? 0;
                 ?>
                 <div class="product-card" data-name="<?= htmlspecialchars(mb_strtolower($product['name']), ENT_QUOTES, 'UTF-8') ?>">
-                    <img src="<?= htmlspecialchars(getProductImageUrl($product['image']), ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>" onerror="this.onerror=null;this.src='uploads/products/default.svg'">
+                    <?= productImageAttributes($product) ?>
                     <h4><?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?></h4>
                     <p class="price">₱<?= number_format($product['price'], 2) ?></p>
                     <div class="product-rating">
@@ -226,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_review'])) {
                                     <select name="product_id[]" class="product-select" onchange="updateOrderPrice(this)" required>
                                         <option value="">Select Product</option>
                                         <?php 
-                                        $products = $conn->query("SELECT * FROM products WHERE quantity > 0");
+                                        $products = $conn->query("SELECT " . PRODUCT_COLUMNS . " FROM products WHERE quantity > 0");
                                         while ($p = $products->fetch_assoc()):
                                         ?>
                                         <option value="<?= $p['id'] ?>" data-price="<?= $p['price'] ?>">
@@ -669,7 +669,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_review'])) {
                 <select name="product_id[]" class="product-select" onchange="updateOrderPrice(this)" required>
                     <option value="">Select Product</option>
                     <?php 
-                    $products = $conn->query("SELECT * FROM products WHERE quantity > 0");
+                    $products = $conn->query("SELECT " . PRODUCT_COLUMNS . " FROM products WHERE quantity > 0");
                     while ($p = $products->fetch_assoc()):
                     ?>
                     <option value="<?= $p['id'] ?>" data-price="<?= $p['price'] ?>">

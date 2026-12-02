@@ -100,7 +100,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_action'])) {
 
 // Handle Product Operations
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Add/Edit Product
+    $wantsJson = ($_POST['ajax'] ?? '') === '1';
+    $failProductRequest = static function (string $message, string $flag) use ($wantsJson): void {
+        if ($wantsJson) {
+            http_response_code(400);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'error' => $message]);
+            exit();
+        }
+        header('Location: admin.php?page=uploads&error=' . rawurlencode($flag));
+        exit();
+    };
+
     if (isset($_POST['save_product'])) {
         $product_id = trim($_POST['product_id'] ?? '');
         $id = $product_id === '' ? 0 : filter_var($product_id, FILTER_VALIDATE_INT);
@@ -110,88 +121,77 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $description = trim($_POST['description'] ?? '');
         if ($id === false || $id < 0 || ($product_id !== '' && $id === 0)
             || $name === '' || $price === false || $price < 0 || $quantity === false || $quantity < 0) {
-            header('Location: admin.php?page=uploads&error=product');
+            $failProductRequest('Enter a product name, a valid price and a quantity.', 'product');
+        }
+
+        if ($id > 0 && !getProductById($id)) {
+            $failProductRequest('That product no longer exists.', 'product');
+        }
+
+        $imageBytes = null;
+        $imageMimeType = null;
+        try {
+            [$imageBytes, $imageMimeType] = readUploadedProductImage($_FILES['image'] ?? null);
+        } catch (RuntimeException $exception) {
+            $failProductRequest($exception->getMessage(), 'image');
+        }
+
+        $removeImage = ($_POST['remove_image'] ?? '') === '1';
+        try {
+            if ($id > 0) {
+                $saved = updateProduct($id, $name, $price, $quantity, $description, $imageBytes, $imageMimeType, $removeImage);
+                $savedProductId = $id;
+            } else {
+                $savedProductId = addProduct($name, $price, $quantity, $description, $imageBytes, $imageMimeType);
+                $saved = $savedProductId > 0;
+            }
+        } catch (Throwable $exception) {
+            error_log('Product save failed: ' . $exception->getMessage());
+            $failProductRequest('Unable to save the product. Please try again.', 'product');
+        }
+
+        if (!$saved) {
+            $failProductRequest('Unable to save the product. Please try again.', 'product');
+        }
+
+        $product = getProductById($savedProductId);
+        if ($wantsJson) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'success' => true,
+                'product' => [
+                    'id' => (int) $product['id'],
+                    'name' => $product['name'],
+                    'price' => (float) $product['price'],
+                    'quantity' => (int) $product['quantity'],
+                    'description' => $product['description'],
+                    'status' => $product['status'],
+                    'image_url' => getProductImageUrl($product)
+                ]
+            ]);
             exit();
         }
-
-        $image = null;
-        if (isset($_FILES['image']) && $_FILES['image']['error'] !== UPLOAD_ERR_NO_FILE) {
-            $allowed_types = [
-                'image/jpeg' => 'jpg',
-                'image/png' => 'png',
-                'image/gif' => 'gif',
-                'image/webp' => 'webp'
-            ];
-            $file_type = $_FILES['image']['error'] === UPLOAD_ERR_OK
-                ? (new finfo(FILEINFO_MIME_TYPE))->file($_FILES['image']['tmp_name'])
-                : false;
-            if (!$file_type || !isset($allowed_types[$file_type]) || $_FILES['image']['size'] > 4 * 1024 * 1024) {
-                header('Location: admin.php?page=uploads&error=image');
-                exit();
-            }
-            try {
-                $image = saveProductImage(
-                    $_FILES['image']['tmp_name'],
-                    $allowed_types[$file_type],
-                    $file_type
-                );
-            } catch (RuntimeException $exception) {
-                error_log('Product image upload failed: ' . $exception->getMessage());
-                header('Location: admin.php?page=uploads&error=storage');
-                exit();
-            }
-        }
-
-        $current_product = $id > 0 ? getProductById($id) : null;
-        $saved = $id > 0
-            ? updateProduct($id, $name, $price, $quantity, $description, $image)
-            : addProduct($name, $price, $quantity, $description, $image ?? 'default.svg');
-        if (!$saved) {
-            if ($image !== null) {
-                try {
-                    if (!removeProductImage($image)) {
-                        error_log('Unable to remove unused product image.');
-                    }
-                } catch (RuntimeException $exception) {
-                    error_log('Unable to remove unused product image: ' . $exception->getMessage());
-                }
-            }
-            error_log('Product save failed: ' . $conn->error);
-            header('Location: admin.php?page=uploads&error=product');
-        } else {
-            if ($image !== null && $current_product && $current_product['image'] !== $image) {
-                try {
-                    if (!removeProductImage($current_product['image'])) {
-                        error_log('Unable to remove the replaced product image.');
-                    }
-                } catch (RuntimeException $exception) {
-                    error_log('Unable to remove the replaced product image: ' . $exception->getMessage());
-                }
-            }
-            header('Location: admin.php?page=uploads&saved=1');
-        }
+        header('Location: admin.php?page=uploads&saved=1');
         exit();
     }
-    
-    // Delete Product
+
     if (isset($_POST['delete_product'])) {
         $id = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT);
-        $product = $id ? getProductById($id) : null;
-        if (!$id || !$product || !deleteProduct($id)) {
-            error_log('Product delete failed: ' . $conn->error);
-            header('Location: admin.php?page=uploads&error=delete');
-        } else {
-            try {
-                if (!removeProductImage($product['image'])) {
-                    error_log('Unable to remove the deleted product image.');
-                }
-            } catch (RuntimeException $exception) {
-                error_log('Unable to remove the deleted product image: ' . $exception->getMessage());
-            }
-            header('Location: admin.php?page=uploads&deleted=1');
+        try {
+            $deleted = $id && deleteProduct((int) $id);
+        } catch (Throwable $exception) {
+            error_log('Product delete failed: ' . $exception->getMessage());
+            $deleted = false;
         }
+        header('Location: admin.php?page=uploads&' . ($deleted ? 'deleted=1' : 'error=delete'));
         exit();
     }
+}
+
+if ($page === 'uploads' && ($_GET['partial'] ?? '') === 'products' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    header('Content-Type: text/html; charset=utf-8');
+    require __DIR__ . '/includes/uploads-grid.php';
+    exit();
 }
 
 // Handle Order Updates
@@ -367,11 +367,11 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
             </div>
             <div class="products-grid" id="productsGrid">
                 <?php 
-                $products = $conn->query("SELECT * FROM products ORDER BY date_added DESC");
+                $products = $conn->query("SELECT " . PRODUCT_COLUMNS . " FROM products ORDER BY date_added DESC");
                 while ($product = $products->fetch_assoc()): 
                 ?>
                 <div class="product-card" data-name="<?= htmlspecialchars(mb_strtolower($product['name']), ENT_QUOTES, 'UTF-8') ?>">
-                    <img src="<?= htmlspecialchars(getProductImageUrl($product['image']), ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>" onerror="this.onerror=null;this.src='uploads/products/default.svg'">
+                    <?= productImageAttributes($product) ?>
                     <h4><?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?></h4>
                     <p class="price">₱<?= number_format($product['price'], 2) ?></p>
                     <span class="status <?= $product['status'] === 'available' ? 'available' : 'unavailable' ?>">
@@ -396,37 +396,12 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
             <?php elseif (isset($_GET['deleted'])): ?>
             <div class="alert alert-success" role="status">Product deleted.</div>
             <?php elseif (isset($_GET['error']) && $_GET['error'] === 'image'): ?>
-            <div class="alert alert-error" role="alert">Choose a valid JPG, PNG, GIF, or WebP image no larger than 4 MB.</div>
-            <?php elseif (isset($_GET['error']) && $_GET['error'] === 'storage'): ?>
-            <div class="alert alert-error" role="alert">Image storage is unavailable. Check the deployment's Blob configuration and try again.</div>
+            <div class="alert alert-error" role="alert">Choose a JPG, PNG or WebP image no larger than 2 MB.</div>
             <?php elseif (isset($_GET['error'])): ?>
             <div class="alert alert-error" role="alert">Unable to save that product.</div>
             <?php endif; ?>
-            <div class="uploads-grid">
-                <?php 
-                $products = $conn->query("SELECT * FROM products ORDER BY date_added DESC");
-                while ($product = $products->fetch_assoc()): 
-                ?>
-                <div class="upload-card">
-                    <img src="<?= htmlspecialchars(getProductImageUrl($product['image']), ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>" onerror="this.onerror=null;this.src='uploads/products/default.svg'">
-                    <div class="upload-info">
-                        <h4><?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?></h4>
-                        <p>₱<?= number_format($product['price'], 2) ?></p>
-                        <p>Qty: <?= $product['quantity'] ?></p>
-                        <span class="status <?= $product['status'] === 'available' ? 'available' : 'unavailable' ?>">
-                            <?= ucfirst($product['status']) ?>
-                        </span>
-                        <div class="upload-actions">
-                            <button class="btn-edit" onclick='editProduct(<?= (int) $product['id'] ?>, <?= htmlspecialchars(json_encode($product['name'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>, <?= json_encode((float) $product['price']) ?>, <?= (int) $product['quantity'] ?>, <?= htmlspecialchars(json_encode($product['description'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>)'>
-                                <i class="fas fa-edit"></i>
-                            </button>
-                            <button class="btn-delete" onclick="deleteProduct(<?= $product['id'] ?>)">
-                                <i class="fas fa-trash"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                <?php endwhile; ?>
+            <div class="uploads-grid" id="uploadsGrid">
+                <?php require __DIR__ . '/includes/uploads-grid.php'; ?>
             </div>
 
             <!-- Modal -->
@@ -434,7 +409,7 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
                 <div class="modal-content">
                     <span class="close" onclick="closeProductModal()">&times;</span>
                     <h2 id="modalTitle">Add Product</h2>
-                    <form method="POST" enctype="multipart/form-data">
+                    <form method="POST" enctype="multipart/form-data" id="productForm">
                         <?= csrfField() ?>
                         <input type="hidden" name="product_id" id="productId">
                         <div class="form-group">
@@ -443,21 +418,26 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
                         </div>
                         <div class="form-group">
                             <label>Price (₱)</label>
-                            <input type="number" name="price" id="prodPrice" step="0.01" required>
+                            <input type="number" name="price" id="prodPrice" step="0.01" min="0" required>
                         </div>
                         <div class="form-group">
                             <label>Quantity</label>
-                            <input type="number" name="quantity" id="prodQty" required>
+                            <input type="number" name="quantity" id="prodQty" min="0" required>
                         </div>
                         <div class="form-group">
                             <label>Description</label>
                             <textarea name="description" id="prodDesc" rows="3"></textarea>
                         </div>
                         <div class="form-group">
-                            <label>Image</label>
-                            <input type="file" name="image" accept="image/*">
+                            <label>Product Image</label>
+                            <img id="productImagePreview" class="product-image-preview" src="<?= htmlspecialchars(PRODUCT_IMAGE_PLACEHOLDER, ENT_QUOTES, 'UTF-8') ?>" data-placeholder="<?= htmlspecialchars(PRODUCT_IMAGE_PLACEHOLDER, ENT_QUOTES, 'UTF-8') ?>" data-current-image="" onerror="this.onerror=null;this.src=this.dataset.placeholder;" alt="Current product image">
+                            <input type="file" name="image" id="prodImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+                            <label class="remove-image-label" for="prodRemoveImage">
+                                <input type="checkbox" name="remove_image" id="prodRemoveImage" value="1"> Remove image
+                            </label>
+                            <small class="form-hint">JPG, PNG or WebP, up to 2 MB.</small>
                         </div>
-                        <button type="submit" name="save_product" class="btn btn-primary">Save Product</button>
+                        <button type="submit" name="save_product" id="saveProductButton" class="btn btn-primary">Save Product</button>
                     </form>
                 </div>
             </div>
@@ -706,7 +686,7 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
                     <tbody id="inventoryBody">
                         <?php 
                         $total_earnings = 0;
-                        $products = $conn->query("SELECT * FROM products ORDER BY date_added DESC");
+                        $products = $conn->query("SELECT " . PRODUCT_COLUMNS . " FROM products ORDER BY date_added DESC");
                         while ($product = $products->fetch_assoc()):
                         $earnings = $product['price'] * $product['quantity'];
                         $total_earnings += $earnings;
@@ -1105,7 +1085,23 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
         form.submit();
     }
     
-    // Product functions
+    let productObjectUrl = null;
+
+    function resetProductImagePreview(url) {
+        const preview = document.getElementById('productImagePreview');
+        if (!preview) return;
+        if (productObjectUrl) {
+            URL.revokeObjectURL(productObjectUrl);
+            productObjectUrl = null;
+        }
+        preview.dataset.currentImage = url || '';
+        preview.src = url || preview.dataset.placeholder;
+        const fileInput = document.getElementById('prodImage');
+        if (fileInput) fileInput.value = '';
+        const removeImage = document.getElementById('prodRemoveImage');
+        if (removeImage) removeImage.checked = false;
+    }
+
     function openProductModal() {
         document.getElementById('productModal').style.display = 'block';
         document.getElementById('modalTitle').textContent = 'Add Product';
@@ -1114,13 +1110,15 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
         document.getElementById('prodPrice').value = '';
         document.getElementById('prodQty').value = '';
         document.getElementById('prodDesc').value = '';
+        resetProductImagePreview('');
     }
-    
+
     function closeProductModal() {
         document.getElementById('productModal').style.display = 'none';
+        resetProductImagePreview('');
     }
-    
-    function editProduct(id, name, price, qty, desc) {
+
+    function editProduct(id, name, price, qty, desc, imageUrl) {
         document.getElementById('productModal').style.display = 'block';
         document.getElementById('modalTitle').textContent = 'Edit Product';
         document.getElementById('productId').value = id;
@@ -1128,13 +1126,111 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
         document.getElementById('prodPrice').value = price;
         document.getElementById('prodQty').value = qty;
         document.getElementById('prodDesc').value = desc;
+        resetProductImagePreview(imageUrl || '');
     }
-    
+
+    async function refreshProductList() {
+        const grid = document.getElementById('uploadsGrid');
+        if (!grid) return;
+        const response = await fetch('admin.php?page=uploads&partial=products', { credentials: 'same-origin' });
+        if (!response.ok) throw new Error('Unable to refresh the product list.');
+        const template = document.createElement('template');
+        template.innerHTML = (await response.text()).trim();
+        grid.innerHTML = template.innerHTML;
+    }
+
     function deleteProduct(id) {
         if (confirm('Are you sure you want to delete this product?')) {
             submitAdminPost({product_id: id, delete_product: '1'}, 'admin.php?page=uploads');
         }
     }
+
+    const productFileInput = document.getElementById('prodImage');
+    if (productFileInput) {
+        productFileInput.addEventListener('change', function() {
+            const preview = document.getElementById('productImagePreview');
+            const removeImage = document.getElementById('prodRemoveImage');
+            if (this.files && this.files[0]) {
+                if (removeImage) removeImage.checked = false;
+                if (productObjectUrl) URL.revokeObjectURL(productObjectUrl);
+                productObjectUrl = URL.createObjectURL(this.files[0]);
+                preview.src = productObjectUrl;
+            } else {
+                preview.src = preview.dataset.currentImage || preview.dataset.placeholder;
+                if (productObjectUrl) {
+                    URL.revokeObjectURL(productObjectUrl);
+                    productObjectUrl = null;
+                }
+            }
+        });
+    }
+
+    const productRemoveImage = document.getElementById('prodRemoveImage');
+    if (productRemoveImage) {
+        productRemoveImage.addEventListener('change', function() {
+            const preview = document.getElementById('productImagePreview');
+            const fileInput = document.getElementById('prodImage');
+            if (this.checked) {
+                if (productObjectUrl) {
+                    URL.revokeObjectURL(productObjectUrl);
+                    productObjectUrl = null;
+                }
+                fileInput.value = '';
+                preview.src = preview.dataset.placeholder;
+            } else {
+                preview.src = preview.dataset.currentImage || preview.dataset.placeholder;
+            }
+        });
+    }
+
+    const productForm = document.getElementById('productForm');
+    if (productForm) {
+        productForm.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const button = document.getElementById('saveProductButton');
+            button.disabled = true;
+            const payload = new FormData(productForm);
+            payload.append('ajax', '1');
+            try {
+                const response = await fetch('admin.php?page=uploads', {
+                    method: 'POST',
+                    body: payload,
+                    credentials: 'same-origin'
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.success) {
+                    throw new Error(result.error || 'Unable to save the product.');
+                }
+                const cardImage = document.querySelector('.upload-card[data-product-id="' + result.product.id + '"] img');
+                if (cardImage && result.product.image_url) cardImage.src = result.product.image_url;
+                await refreshProductList();
+                closeProductModal();
+                showToast('Product saved successfully.', 'success');
+            } catch (error) {
+                const preview = document.getElementById('productImagePreview');
+                if (preview) {
+                    preview.src = preview.dataset.currentImage || preview.dataset.placeholder;
+                    document.getElementById('prodImage').value = '';
+                    document.getElementById('prodRemoveImage').checked = false;
+                }
+                showToast(error.message || 'Unable to save the product.', 'error');
+            } finally {
+                button.disabled = false;
+            }
+        });
+    }
+
+    window.addEventListener('load', function() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('saved') === '1') showToast('Product saved successfully.', 'success');
+        if (params.get('deleted') === '1') showToast('Product deleted.', 'success');
+        if (params.get('error') === 'image') showToast('Choose a JPG, PNG or WebP image no larger than 2 MB.', 'error');
+        if (params.get('error') === 'delete') showToast('Unable to delete that product.', 'error');
+        if (params.get('error') && params.get('error') !== 'image' && params.get('error') !== 'delete') {
+            showToast('Unable to save that product.', 'error');
+        }
+    });
+
     
     // Order functions
     function updateOrder(orderId, status) {
