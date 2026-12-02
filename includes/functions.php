@@ -12,6 +12,9 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) 
 require_once dirname(__DIR__) . '/config.php';
 
 define('MIN_PASSWORD_LENGTH', 8);
+define('PRODUCT_COLUMNS', 'id, name, price, quantity, description, status, date_added, updated_at, image_mime_type');
+define('PRODUCT_IMAGE_PLACEHOLDER', 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NDAgNDIwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJha2VyeSBwcm9kdWN0IHBsYWNlaG9sZGVyIj4NCiAgPHJlY3Qgd2lkdGg9IjY0MCIgaGVpZ2h0PSI0MjAiIGZpbGw9IiNmNWU2ZDMiLz4NCiAgPGNpcmNsZSBjeD0iMzIwIiBjeT0iMjEwIiByPSIxMTIiIGZpbGw9IiNkNGE1NzQiLz4NCiAgPHBhdGggZD0iTTIxNCAyNDJjOC02NiA0NC0xMDQgMTA2LTEwNHM5OCAzOCAxMDYgMTA0YzUgMzgtMjQgNjUtMTA2IDY1cy0xMTEtMjctMTA2LTY1WiIgZmlsbD0iIzhiNjkxNCIvPg0KICA8cGF0aCBkPSJNMjYwIDE5OWMxNy0yNCAzOC0zNiA2MC0zNnM0MyAxMiA2MCAzNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmOGYwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS13aWR0aD0iMTIiLz4NCiAgPHBhdGggZD0iTTI4MSAyMjBoNzgiIHN0cm9rZT0iI2ZmZjhmMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9IjEwIi8+DQo8L3N2Zz4NCg==');
+define('PRODUCT_IMAGE_MAX_BYTES', 2 * 1024 * 1024);
 
 function getApplicationEnvironment($name, $default = '') {
     if (isset($_ENV[$name]) && is_string($_ENV[$name])) {
@@ -281,7 +284,7 @@ function anonymizeUserAccount($targetId, $adminId) {
  */
 function getAllProducts($limit = null, $order = 'DESC') {
     global $conn;
-    $sql = "SELECT * FROM products ORDER BY date_added $order";
+    $sql = "SELECT " . PRODUCT_COLUMNS . " FROM products ORDER BY date_added $order";
     if ($limit) {
         $sql .= " LIMIT $limit";
     }
@@ -293,7 +296,7 @@ function getAllProducts($limit = null, $order = 'DESC') {
  */
 function getAvailableProducts() {
     global $conn;
-    return $conn->query("SELECT * FROM products WHERE status = 'available' ORDER BY date_added DESC");
+    return $conn->query("SELECT " . PRODUCT_COLUMNS . " FROM products WHERE status = 'available' ORDER BY date_added DESC");
 }
 
 /**
@@ -301,7 +304,7 @@ function getAvailableProducts() {
  */
 function getProductById($id) {
     global $conn;
-    $stmt = $conn->prepare("SELECT * FROM products WHERE id = ?");
+    $stmt = $conn->prepare("SELECT " . PRODUCT_COLUMNS . " FROM products WHERE id = ?");
     $stmt->bind_param("i", $id);
     $stmt->execute();
     return $stmt->get_result()->fetch_assoc();
@@ -335,43 +338,102 @@ function updateProductQuantity($id, $quantity) {
 /**
  * Add new product
  */
-function addProduct($name, $price, $quantity, $description = '', $image = 'default.svg') {
+function addProduct($name, $price, $quantity, $description = '', $imageBytes = null, $imageMimeType = null) {
     global $conn;
     $name = is_string($name) ? trim($name) : '';
     if ($name === '') {
         return false;
     }
+
     $status = $quantity > 0 ? 'available' : 'not available';
-    $stmt = $conn->prepare("INSERT INTO products (name, price, quantity, description, image, status) VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("sdisss", $name, $price, $quantity, $description, $image, $status);
-    return $stmt->execute();
+    $hasImage = is_string($imageBytes) && $imageBytes !== '' && is_string($imageMimeType) && $imageMimeType !== '';
+    $conn->begin_transaction();
+    try {
+        if ($hasImage) {
+            $stmt = $conn->prepare(
+                "INSERT INTO products (name, price, quantity, description, status, image, image_blob, image_mime_type, updated_at)
+                 VALUES (?, ?, ?, ?, ?, NULL, ?, ?, NOW())"
+            );
+            $nullBlob = null;
+            $stmt->bind_param('sdissbs', $name, $price, $quantity, $description, $status, $nullBlob, $imageMimeType);
+            $stmt->send_long_data(5, $imageBytes);
+        } else {
+            $stmt = $conn->prepare(
+                "INSERT INTO products (name, price, quantity, description, status, image, image_blob, image_mime_type, updated_at)
+                 VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, NOW())"
+            );
+            $stmt->bind_param('sdiss', $name, $price, $quantity, $description, $status);
+        }
+        $stmt->execute();
+        $id = $conn->insert_id;
+        $stmt->close();
+        $conn->commit();
+        return (int) $id;
+    } catch (Throwable $error) {
+        $conn->rollback();
+        throw $error;
+    }
 }
 
 /**
- * Update product
+ * Update product without touching image columns unless an image was uploaded or removed.
  */
-function updateProduct($id, $name, $price, $quantity, $description = '', $image = null) {
+function updateProduct($id, $name, $price, $quantity, $description = '', $imageBytes = null, $imageMimeType = null, $removeImage = false) {
     global $conn;
     $status = $quantity > 0 ? 'available' : 'not available';
-    
-    if ($image) {
-        $stmt = $conn->prepare("UPDATE products SET name = ?, price = ?, quantity = ?, description = ?, image = ?, status = ? WHERE id = ?");
-        $stmt->bind_param("sdisssi", $name, $price, $quantity, $description, $image, $status, $id);
-    } else {
-        $stmt = $conn->prepare("UPDATE products SET name = ?, price = ?, quantity = ?, description = ?, status = ? WHERE id = ?");
-        $stmt->bind_param("sdissi", $name, $price, $quantity, $description, $status, $id);
+    $hasImage = is_string($imageBytes) && $imageBytes !== '' && is_string($imageMimeType) && $imageMimeType !== '';
+
+    $assignments = ['name = ?', 'price = ?', 'quantity = ?', 'description = ?', 'status = ?'];
+    if ($hasImage) {
+        $assignments[] = 'image = NULL';
+        $assignments[] = 'image_blob = ?';
+        $assignments[] = 'image_mime_type = ?';
+        $assignments[] = 'updated_at = NOW()';
+    } elseif ($removeImage) {
+        $assignments[] = 'image = NULL';
+        $assignments[] = 'image_blob = NULL';
+        $assignments[] = 'image_mime_type = NULL';
+        $assignments[] = 'updated_at = NOW()';
     }
-    return $stmt->execute();
+    $sql = 'UPDATE products SET ' . implode(', ', $assignments) . ' WHERE id = ?';
+
+    $conn->begin_transaction();
+    try {
+        $stmt = $conn->prepare($sql);
+        if ($hasImage) {
+            $nullBlob = null;
+            $stmt->bind_param('sdissbsi', $name, $price, $quantity, $description, $status, $nullBlob, $imageMimeType, $id);
+            $stmt->send_long_data(5, $imageBytes);
+        } else {
+            $stmt->bind_param('sdissi', $name, $price, $quantity, $description, $status, $id);
+        }
+        $affected = $stmt->execute();
+        $stmt->close();
+        $conn->commit();
+        return $affected;
+    } catch (Throwable $error) {
+        $conn->rollback();
+        throw $error;
+    }
 }
 
 /**
- * Delete product
+ * Delete product together with its stored image bytes.
  */
 function deleteProduct($id) {
     global $conn;
-    $stmt = $conn->prepare("DELETE FROM products WHERE id = ?");
-    $stmt->bind_param("i", $id);
-    return $stmt->execute();
+    $conn->begin_transaction();
+    try {
+        $stmt = $conn->prepare("DELETE FROM products WHERE id = ?");
+        $stmt->bind_param('i', $id);
+        $affected = $stmt->execute();
+        $stmt->close();
+        $conn->commit();
+        return $affected;
+    } catch (Throwable $error) {
+        $conn->rollback();
+        throw $error;
+    }
 }
 
 /**
@@ -380,7 +442,7 @@ function deleteProduct($id) {
 function searchProducts($keyword) {
     global $conn;
     $keyword = "%$keyword%";
-    $stmt = $conn->prepare("SELECT * FROM products WHERE name LIKE ? OR description LIKE ? ORDER BY date_added DESC");
+    $stmt = $conn->prepare("SELECT " . PRODUCT_COLUMNS . " FROM products WHERE name LIKE ? OR description LIKE ? ORDER BY date_added DESC");
     $stmt->bind_param("ss", $keyword, $keyword);
     $stmt->execute();
     return $stmt->get_result();
@@ -438,7 +500,7 @@ function getOrderById($id) {
  */
 function getOrderItems($order_id) {
     global $conn;
-    $stmt = $conn->prepare("SELECT oi.*, p.name, p.image FROM order_items oi 
+    $stmt = $conn->prepare("SELECT oi.*, p.name FROM order_items oi 
                             JOIN products p ON oi.product_id = p.id 
                             WHERE oi.order_id = ?");
     $stmt->bind_param("i", $order_id);
@@ -1050,7 +1112,7 @@ function getMonthlyInventory($year = null) {
  */
 function getLowStockProducts($threshold = 10) {
     global $conn;
-    $stmt = $conn->prepare("SELECT * FROM products WHERE quantity <= ? AND quantity > 0 ORDER BY quantity ASC");
+    $stmt = $conn->prepare("SELECT " . PRODUCT_COLUMNS . " FROM products WHERE quantity <= ? AND quantity > 0 ORDER BY quantity ASC");
     $stmt->bind_param("i", $threshold);
     $stmt->execute();
     return $stmt->get_result();
@@ -1162,151 +1224,54 @@ function generateReceipt($order_id) {
     return $receipt;
 }
 
-/**
- * Upload image
- */
-function uploadImage($file, $target_dir = 'uploads/products/') {
-    if (!is_dir($target_dir)) {
-        mkdir($target_dir, 0777, true);
-    }
-    
-    $imageFileType = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-    $allowed_types = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-    
-    if (!in_array($imageFileType, $allowed_types)) {
-        return ['success' => false, 'message' => 'Invalid file type'];
-    }
-    
-    if ($file['size'] > 5000000) {
-        return ['success' => false, 'message' => 'File too large'];
-    }
-    
-    $filename = time() . '_' . bin2hex(random_bytes(8)) . '.' . $imageFileType;
-    $target_file = $target_dir . $filename;
-    
-    if (move_uploaded_file($file['tmp_name'], $target_file)) {
-        return ['success' => true, 'filename' => $filename];
-    }
-    
-    return ['success' => false, 'message' => 'Upload failed'];
+function getAllowedProductImageMimeTypes() {
+    return ['image/jpeg', 'image/png', 'image/webp'];
 }
 
-function isVercelDeployment() {
-    return getApplicationEnvironment('VERCEL', 'false') === '1'
-        || getApplicationEnvironment('VERCEL_ENV', '') !== '';
+function readUploadedProductImage($file) {
+    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return [null, null];
+    }
+
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+        || !isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+        throw new RuntimeException('The upload failed. Please try again.');
+    }
+
+    if (($file['size'] ?? 0) > PRODUCT_IMAGE_MAX_BYTES) {
+        throw new RuntimeException('Image is too large. Maximum size is 2 MB.');
+    }
+
+    $mimeType = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    if (!in_array($mimeType, getAllowedProductImageMimeTypes(), true)) {
+        throw new RuntimeException('Choose a JPG, PNG or WebP image.');
+    }
+
+    $bytes = file_get_contents($file['tmp_name']);
+    if ($bytes === false || $bytes === '' || strlen($bytes) > PRODUCT_IMAGE_MAX_BYTES) {
+        throw new RuntimeException('Unable to read that image. Please try again.');
+    }
+
+    return [$bytes, $mimeType];
 }
 
-function isVercelBlobUrl($url) {
-    if (!is_string($url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
-        return false;
+function getProductImageUrl($product) {
+    if (!is_array($product) || empty($product['image_mime_type']) || empty($product['id'])) {
+        return null;
     }
 
-    $parts = parse_url($url);
-    return isset($parts['scheme'], $parts['host'])
-        && strtolower($parts['scheme']) === 'https'
-        && str_ends_with(strtolower($parts['host']), '.blob.vercel-storage.com');
+    $version = isset($product['updated_at']) ? rawurlencode((string) $product['updated_at']) : '';
+    return '/api/products/' . (int) $product['id'] . '/image' . ($version !== '' ? '?v=' . $version : '');
 }
 
-function runVercelBlobCommand($operation, $pathname, $contentType = '', $sourcePath = '') {
-    if (!function_exists('proc_open')) {
-        throw new RuntimeException('Process execution is unavailable for Vercel Blob storage.');
-    }
+function productImageAttributes($product) {
+    $url = getProductImageUrl($product);
+    $src = $url !== null ? $url : PRODUCT_IMAGE_PLACEHOLDER;
+    $fallback = htmlspecialchars(PRODUCT_IMAGE_PLACEHOLDER, ENT_QUOTES, 'UTF-8');
+    $alt = isset($product['name']) ? htmlspecialchars((string) $product['name'], ENT_QUOTES, 'UTF-8') : 'Product image';
 
-    $scriptPath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'vercel-blob.mjs';
-    $command = [
-        getApplicationEnvironment('NODE_BINARY', 'node'),
-        $scriptPath,
-        $operation,
-        $pathname,
-        $contentType,
-        $sourcePath
-    ];
-    $pipes = [];
-    $process = proc_open($command, [
-        0 => ['pipe', 'r'],
-        1 => ['pipe', 'w'],
-        2 => ['pipe', 'w']
-    ], $pipes, dirname(__DIR__));
-
-    if (!is_resource($process)) {
-        throw new RuntimeException('Unable to start the Vercel Blob operation.');
-    }
-
-    fclose($pipes[0]);
-    $output = stream_get_contents($pipes[1]);
-    fclose($pipes[1]);
-    $errorOutput = stream_get_contents($pipes[2]);
-    fclose($pipes[2]);
-    $exitCode = proc_close($process);
-    if ($exitCode !== 0) {
-        error_log('Vercel Blob operation failed with exit code ' . $exitCode . '.');
-        throw new RuntimeException('The Vercel Blob operation failed.');
-    }
-
-    $result = json_decode($output, true);
-    if (!is_array($result)) {
-        error_log('Vercel Blob operation returned an invalid response.');
-        throw new RuntimeException('The Vercel Blob operation returned an invalid response.');
-    }
-
-    return $result;
-}
-
-function saveProductImage($temporaryPath, $extension, $contentType) {
-    $filename = bin2hex(random_bytes(16)) . '.' . $extension;
-    $blobToken = getApplicationEnvironment('BLOB_READ_WRITE_TOKEN', '');
-    $blobStoreId = getApplicationEnvironment('BLOB_STORE_ID', '');
-    $oidcToken = getApplicationEnvironment('VERCEL_OIDC_TOKEN', '');
-    $hasBlobCredentials = $blobToken !== '' || ($blobStoreId !== '' && $oidcToken !== '');
-
-    if (isVercelDeployment()) {
-        if (!$hasBlobCredentials) {
-            throw new RuntimeException('Connect a Vercel Blob store to this project before uploading images.');
-        }
-
-        $result = runVercelBlobCommand('put', 'products/' . $filename, $contentType, $temporaryPath);
-        if (!isset($result['url']) || !isVercelBlobUrl($result['url'])) {
-            throw new RuntimeException('Vercel Blob returned an invalid image URL.');
-        }
-
-        return $result['url'];
-    }
-
-    $targetDirectory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'products';
-    if (!is_dir($targetDirectory) && !mkdir($targetDirectory, 0755, true) && !is_dir($targetDirectory)) {
-        throw new RuntimeException('Unable to create the product image directory.');
-    }
-    if (!move_uploaded_file($temporaryPath, $targetDirectory . DIRECTORY_SEPARATOR . $filename)) {
-        throw new RuntimeException('Unable to save the uploaded product image.');
-    }
-
-    return $filename;
-}
-
-function removeProductImage($image) {
-    if (!is_string($image) || $image === '' || $image === 'default.svg') {
-        return true;
-    }
-
-    if (isVercelBlobUrl($image)) {
-        $result = runVercelBlobCommand('delete', $image);
-        return !empty($result['deleted']);
-    }
-
-    $filename = basename($image);
-    $imagePath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'products' . DIRECTORY_SEPARATOR . $filename;
-    return !is_file($imagePath) || unlink($imagePath);
-}
-
-function getProductImageUrl($image) {
-    if (!is_string($image) || trim($image) === '' || $image === 'default.svg') {
-        return 'uploads/products/default.svg';
-    }
-    if (isVercelBlobUrl($image)) {
-        return $image;
-    }
-
-    return 'uploads/products/' . rawurlencode(basename($image));
+    return 'src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '" alt="' . $alt .
+        '" onerror="this.onerror=null;this.src=\'' . $fallback . '\'">';
 }
 
 /**

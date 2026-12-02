@@ -85,8 +85,11 @@ CREATE TABLE `products` (
   `quantity` int NOT NULL DEFAULT '0',
   `description` text,
   `image` varchar(255) DEFAULT NULL,
+  `image_blob` longblob DEFAULT NULL,
+  `image_mime_type` varchar(100) DEFAULT NULL,
   `status` varchar(30) NOT NULL DEFAULT 'available',
   `date_added` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

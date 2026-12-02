@@ -40,11 +40,17 @@ paid Render services, a Render database, or a persistent disk. Keep the TiDB
 spending limit at zero to stay within its free quota.
 
 Render Free services sleep after 15 minutes without traffic and have ephemeral
-filesystems. Uploaded product images are lost on restarts, sleeps, and
-redeploys. Render Free also has no Shell access and blocks outbound SMTP ports.
-Password-recovery email uses Brevo's HTTPS API; configure `BREVO_API_KEY` and
-`MAIL_FROM` in Render after creating and verifying a sender in Brevo. Use this
-setup only for a non-production demo, not live bakery records.
+filesystems, so nothing is stored on the web instance's disk. Product image
+bytes live in the external MySQL-compatible database and are served from
+`/api/products/:id/image`, so they survive sleeps, restarts, and redeploys.
+The database itself must be persistent: the blueprint points at TiDB Cloud,
+which is external to Render. If you replace it with a SQLite file or a database
+inside the Render container, the whole database (not only images) will reset,
+and you must switch to Render Postgres or a persistent disk. Render Free also
+has no Shell access and blocks outbound SMTP ports. Password-recovery email uses
+Brevo's HTTPS API; configure `BREVO_API_KEY` and `MAIL_FROM` in Render after
+creating and verifying a sender in Brevo. Use this setup only for a
+non-production demo, not live bakery records.
 
 Create a separate TiDB database named `baketrack_demo` and apply
 `database/schema.sql` to it. Do not import `database/baketrack.sql`, which
@@ -68,11 +74,10 @@ non-commercial purposes. Do not deploy BakeTrack as a live bakery/business
 system on Hobby. Use Hobby only if this is a non-commercial demo; a commercial
 deployment requires a paid plan or another host.
 
-The root Dockerfile runs Apache/PHP and the Vercel Blob SDK for product images.
-Vercel's Docker container runtime is in beta, so confirm it is available to
-your Vercel account before creating the project. The container listens on
-`PORT` (default `80`), and product image uploads are limited to 4 MB to stay
-within Vercel's request-size limit.
+The root Dockerfile runs Apache/PHP. Vercel's Docker container runtime is in
+beta, so confirm it is available to your Vercel account before creating the
+project. The container listens on `PORT` (default `80`), and product image
+uploads are limited to 2 MB and stored in the database, not on disk.
 
 The app requires a separate MySQL-compatible database because Vercel does not
 provide MySQL. TiDB Cloud Starter advertises a free quota for up to five
@@ -93,17 +98,14 @@ Set these Vercel environment variables for the project:
 - Either `MAIL_PROVIDER=smtp` with the `SMTP_*` settings, or
   `MAIL_PROVIDER=brevo` with `BREVO_API_KEY` and a verified `MAIL_FROM` sender.
 
-Create a **public** Vercel Blob store and connect it to the project. The SDK
-uses Vercel's short-lived OIDC credentials when available; if the container
-runtime does not provide OIDC, add `BLOB_READ_WRITE_TOKEN` through Vercel's
-environment settings and never commit it. Vercel Hobby currently includes
-1 GB of Blob storage, 10,000 simple operations, 2,000 advanced operations, and
-10 GB of Blob transfer per month. Hobby also has monthly compute allowances;
-exceeding them can pause deployments. Product records store Blob URLs, and
-deleting or replacing a product removes its stored image. Database-backed PHP
-sessions survive container restarts and scaling.
+Product images are stored in the `products.image_blob` column with
+`products.image_mime_type`, and `products.updated_at` is used as the cache-busting
+`?v=` value on `/api/products/:id/image`. The image endpoint sends the MIME type,
+an ETag, and revalidation cache headers. List and detail queries never select
+the blob column. Database-backed PHP sessions and images survive container
+restarts and scaling.
 
-After connecting the project and pulling its environment variables locally,
+After pulling the environment variables locally,
 create the first admin with the existing secure prompt:
 
 ```powershell
