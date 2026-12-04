@@ -19,6 +19,7 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
             <div class="messenger-filter-tabs" role="group" aria-label="Filter conversations">
                 <button type="button" class="is-active" data-messenger-filter="all" aria-pressed="true">All</button>
                 <button type="button" data-messenger-filter="unread" aria-pressed="false">Unread</button>
+                <button type="button" data-messenger-filter="read" aria-pressed="false">Read</button>
             </div>
         </header>
         <nav class="messenger-contact-list" aria-label="Conversations">
@@ -52,7 +53,7 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
             <?php if ($messageContacts === []): ?>
             <p class="messenger-empty-contacts">No active contacts yet.</p>
             <?php else: ?>
-            <p class="messenger-empty-contacts" data-messenger-no-results hidden>No conversations match your search.</p>
+            <p class="messenger-empty-contacts" data-messenger-no-results hidden>No conversations match your filters.</p>
             <?php endif; ?>
         </nav>
     </aside>

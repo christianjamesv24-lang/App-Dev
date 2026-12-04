@@ -139,7 +139,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
             contacts.forEach(contact => {
                 const matchesSearch = (contact.dataset.contactName || '').includes(query);
-                const matchesFilter = activeFilter === 'all' || contact.dataset.unread === 'true';
+                const isUnread = contact.dataset.unread === 'true';
+                const matchesFilter = activeFilter === 'all'
+                    || (activeFilter === 'unread' && isUnread)
+                    || (activeFilter === 'read' && !isUnread);
                 contact.hidden = !matchesSearch || !matchesFilter;
                 if (!contact.hidden) visibleCount++;
             });
