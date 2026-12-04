@@ -4604,6 +4604,10 @@ body.dark-mode {
     background: rgba(139, 105, 20, .12);
 }
 
+.messenger-contact[hidden] {
+    display: none;
+}
+
 .dark-mode .messenger-contact:hover {
     background: rgba(255, 255, 255, .045);
 }
