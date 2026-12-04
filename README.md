@@ -55,7 +55,7 @@ spending limit at zero to stay within its free quota.
 Render Free services sleep after 15 minutes without traffic and have ephemeral
 filesystems, so nothing is stored on the web instance's disk. Product image
 bytes live in the external MySQL-compatible database and are served from
-`/api/products/:id/image`, so they survive sleeps, restarts, and redeploys.
+`/api/product-image.php?id=:id`, so they survive sleeps, restarts, and redeploys.
 The database itself must be persistent: the blueprint points at TiDB Cloud,
 which is external to Render. If you replace it with a SQLite file or a database
 inside the Render container, the whole database (not only images) will reset,
@@ -113,10 +113,10 @@ Set these Vercel environment variables for the project:
 
 Product images are stored in the `products.image_blob` column with
 `products.image_mime_type`, and `products.updated_at` is used as the cache-busting
-`?v=` value on `/api/products/:id/image`. The image endpoint sends the MIME type,
-an ETag, and revalidation cache headers. List and detail queries never select
-the blob column. Database-backed PHP sessions and images survive container
-restarts and scaling.
+`&v=` value on `/api/product-image.php?id=:id`. The image endpoint sends the MIME
+type, an ETag, and revalidation cache headers. List and detail queries never
+select the blob column. Database-backed PHP sessions and images survive
+container restarts and scaling.
 
 After pulling the environment variables locally,
 create the first admin with the existing secure prompt:
