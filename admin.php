@@ -740,7 +740,10 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
             <!-- ==================== DATABASE ==================== -->
             <?php if ($page === 'database'): ?>
             <div class="page-header">
-                <h1>User Database</h1>
+                <div class="page-heading">
+                    <h1>User management</h1>
+                    <p>Manage accounts, assistant access, and user roles.</p>
+                </div>
                 <div class="search-box">
                     <select id="searchBy" onchange="updateSearchPlaceholder()" aria-label="Search field">
                         <option value="username">Username</option>
@@ -761,7 +764,10 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
             <?php endif; ?>
 
             <div class="settings-card assistant-account-form">
-                <h3>Add Assistant</h3>
+                <div class="assistant-form-heading">
+                    <h3>Add an assistant</h3>
+                    <p class="card-description">Create a staff account with access to orders, transactions, and messages.</p>
+                </div>
                 <form method="POST">
                     <?= csrfField() ?>
                     <input type="hidden" name="user_action" value="create_assistant">
