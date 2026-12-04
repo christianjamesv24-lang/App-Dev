@@ -127,15 +127,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.querySelectorAll('.messenger-sidebar').forEach(sidebar => {
         const search = sidebar.querySelector('[data-messenger-search]');
-        const recipientSelect = sidebar.querySelector('[data-messenger-recipient]');
         const contacts = Array.from(sidebar.querySelectorAll('.messenger-contact'));
         const filters = Array.from(sidebar.querySelectorAll('[data-messenger-filter]'));
         const noResults = sidebar.querySelector('[data-messenger-no-results]');
-        if (recipientSelect) {
-            recipientSelect.addEventListener('change', () => {
-                if (recipientSelect.value) window.location.assign(recipientSelect.value);
-            });
-        }
         if (!search || contacts.length === 0) return;
 
         let activeFilter = 'all';
