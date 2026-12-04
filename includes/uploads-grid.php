@@ -1,4 +1,6 @@
 <?php
+/** @var mysqli $conn */
+$conn = $GLOBALS['conn'];
 $uploadsProducts = $conn->query("SELECT " . PRODUCT_COLUMNS . " FROM products ORDER BY date_added DESC");
 ?>
 <?php while ($product = $uploadsProducts->fetch_assoc()): ?>

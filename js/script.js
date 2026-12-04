@@ -120,6 +120,10 @@ document.addEventListener('DOMContentLoaded', function() {
     if (document.body.dataset.liveOrders === 'true') {
         window.setInterval(() => window.location.reload(), 10000);
     }
+
+    document.querySelectorAll('.messenger-thread').forEach(thread => {
+        thread.scrollTop = thread.scrollHeight;
+    });
 });
 
 // Utility Functions

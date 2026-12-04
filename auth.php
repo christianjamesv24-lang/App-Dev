@@ -1,5 +1,7 @@
 <?php
 require_once 'includes/functions.php';
+/** @var mysqli $conn */
+$conn = $GLOBALS['conn'];
 requireValidCsrfToken();
 
 $mode = isset($_GET['mode']) && is_string($_GET['mode']) ? $_GET['mode'] : 'signin';

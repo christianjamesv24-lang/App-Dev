@@ -1,5 +1,7 @@
 <?php
 require_once 'includes/functions.php';
+/** @var mysqli $conn */
+$conn = $GLOBALS['conn'];
 requireValidCsrfToken();
 
 requireAdmin();
@@ -31,10 +33,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_site_content']))
 
 // Get user info
 $user = $conn->query("SELECT * FROM users WHERE id = $user_id")->fetch_assoc();
+$messageContacts = [];
+$conversationMessages = [];
+$activeMessageContact = null;
 if ($page === 'messages') {
-    $read_stmt = $conn->prepare("UPDATE messages SET is_read = 1 WHERE receiver_id = ? AND is_read = 0");
-    $read_stmt->bind_param('i', $user_id);
-    $read_stmt->execute();
+    $messageContacts = getMessageContacts((int) $user_id);
+    $requestedContactId = filter_var($_GET['with'] ?? null, FILTER_VALIDATE_INT);
+    foreach ($messageContacts as $contact) {
+        if ($requestedContactId && (int) $contact['id'] === $requestedContactId) {
+            $activeMessageContact = $contact;
+            break;
+        }
+    }
+    if ($activeMessageContact === null && $messageContacts !== []) {
+        $activeMessageContact = $messageContacts[0];
+    }
+    if ($activeMessageContact !== null) {
+        $messageContactId = (int) $activeMessageContact['id'];
+        markConversationMessagesRead((int) $user_id, $messageContactId);
+        $activeMessageContact['unread_count'] = 0;
+        foreach ($messageContacts as &$contact) {
+            if ((int) $contact['id'] === $messageContactId) {
+                $contact['unread_count'] = 0;
+                break;
+            }
+        }
+        unset($contact);
+        $conversationMessages = getConversationMessages((int) $user_id, $messageContactId);
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_action'])) {
@@ -214,12 +240,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_order'])) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_message'])) {
     $receiver_id = filter_var($_POST['receiver_id'] ?? null, FILTER_VALIDATE_INT);
-    $message = trim($_POST['message'] ?? '');
-    if ($receiver_id && $receiver_id !== (int) $user_id && $message !== '') {
+    $messageValue = $_POST['message'] ?? '';
+    $message = is_string($messageValue) ? trim($messageValue) : '';
+    if ($receiver_id && $receiver_id !== (int) $user_id && $message !== '' && strlen($message) <= 4000) {
         $message_stmt = $conn->prepare("INSERT INTO messages (sender_id, receiver_id, message) VALUES (?, ?, ?)");
         $message_stmt->bind_param('iis', $user_id, $receiver_id, $message);
         if ($message_stmt->execute()) {
-            header('Location: admin.php?page=messages&sent=1');
+            header('Location: admin.php?page=messages&with=' . (int) $receiver_id . '&sent=1');
             exit();
         }
     }
@@ -606,52 +633,7 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
             <?php elseif (isset($_GET['error'])): ?>
             <div class="alert alert-error" role="alert">Unable to send that message.</div>
             <?php endif; ?>
-            <div class="messages-container">
-                <div class="message-list">
-                    <?php 
-                    $messages = $conn->query("SELECT m.*, u.fullname as sender, u2.fullname as receiver 
-                        FROM messages m 
-                        JOIN users u ON m.sender_id = u.id 
-                        JOIN users u2 ON m.receiver_id = u2.id 
-                        ORDER BY m.created_at DESC LIMIT 20");
-                    if ($messages->num_rows > 0):
-                    while ($msg = $messages->fetch_assoc()): 
-                    ?>
-                    <div class="message-item <?= $msg['is_read'] ? 'read' : 'unread' ?>">
-                        <div class="msg-header">
-                            <strong><?= htmlspecialchars($msg['sender']) ?></strong>
-                            <span>→ <?= htmlspecialchars($msg['receiver']) ?></span>
-                            <small><?= date('M d, h:i A', strtotime($msg['created_at'])) ?></small>
-                        </div>
-                        <p><?= htmlspecialchars($msg['message']) ?></p>
-                    </div>
-                    <?php endwhile; ?>
-                    <?php else: ?>
-                    <p class="empty-state">📭 No messages</p>
-                    <?php endif; ?>
-                </div>
-                <div class="message-compose">
-                    <h3>Send Message</h3>
-                    <form method="POST">
-                        <?= csrfField() ?>
-                        <div class="form-group">
-                            <select name="receiver_id" required>
-                                <option value="">Select Recipient</option>
-                                <?php 
-                                $users = $conn->query("SELECT id, fullname, role FROM users WHERE id != $user_id AND is_active = 1");
-                                while ($u = $users->fetch_assoc()):
-                                ?>
-                                <option value="<?= (int) $u['id'] ?>"><?= htmlspecialchars($u['fullname'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?> (<?= htmlspecialchars($u['role'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>)</option>
-                                <?php endwhile; ?>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <textarea name="message" placeholder="Type your message..." required></textarea>
-                        </div>
-                        <button type="submit" name="send_message" class="btn btn-primary">Send</button>
-                    </form>
-                </div>
-            </div>
+            <?php require __DIR__ . '/includes/message-center.php'; ?>
             <?php endif; ?>
 
             <!-- ==================== INVENTORY ==================== -->
@@ -1191,6 +1173,7 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
             button.disabled = true;
             const payload = new FormData(productForm);
             payload.append('ajax', '1');
+            payload.append('save_product', '1');
             try {
                 const response = await fetch('admin.php?page=uploads', {
                     method: 'POST',
@@ -1201,18 +1184,16 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
                 if (!response.ok || !result.success) {
                     throw new Error(result.error || 'Unable to save the product.');
                 }
-                const cardImage = document.querySelector('.upload-card[data-product-id="' + result.product.id + '"] img');
-                if (cardImage && result.product.image_url) cardImage.src = result.product.image_url;
-                await refreshProductList();
                 closeProductModal();
+                try {
+                    await refreshProductList();
+                } catch (refreshError) {
+                    console.error('Product was saved, but refreshing the list failed.', refreshError);
+                    showToast('Product saved, but the list could not refresh. Reload the page to view it.', 'error');
+                    return;
+                }
                 showToast('Product saved successfully.', 'success');
             } catch (error) {
-                const preview = document.getElementById('productImagePreview');
-                if (preview) {
-                    preview.src = preview.dataset.currentImage || preview.dataset.placeholder;
-                    document.getElementById('prodImage').value = '';
-                    document.getElementById('prodRemoveImage').checked = false;
-                }
                 showToast(error.message || 'Unable to save the product.', 'error');
             } finally {
                 button.disabled = false;
