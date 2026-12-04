@@ -32,9 +32,6 @@ if ($page === 'messages') {
             break;
         }
     }
-    if ($activeMessageContact === null && $messageContacts !== []) {
-        $activeMessageContact = $messageContacts[0];
-    }
     if ($activeMessageContact !== null) {
         $messageContactId = (int) $activeMessageContact['id'];
         markConversationMessagesRead((int) $user_id, $messageContactId);
