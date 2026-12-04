@@ -3345,7 +3345,9 @@ textarea {
 .messenger-shell {
     display: grid;
     grid-template-columns: minmax(230px, 310px) minmax(0, 1fr);
-    min-height: min(680px, calc(100dvh - 220px));
+    grid-template-rows: minmax(0, 1fr);
+    height: min(680px, calc(100dvh - 220px));
+    min-height: 360px;
     overflow: hidden;
     border: 1px solid rgba(74, 53, 32, .1);
     border-radius: 22px;
@@ -3356,6 +3358,7 @@ textarea {
 .messenger-sidebar {
     display: flex;
     min-width: 0;
+    min-height: 0;
     flex-direction: column;
     border-right: 1px solid rgba(74, 53, 32, .1);
     background: #fff;
@@ -3401,17 +3404,21 @@ textarea {
 
 .messenger-contact-list {
     display: flex;
+    flex: 1 1 0;
     min-height: 0;
     flex-direction: column;
     gap: 5px;
     padding: 10px;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
 }
 
 .messenger-contact {
     display: flex;
     align-items: center;
     gap: 11px;
+    flex: 0 0 auto;
     min-width: 0;
     padding: 11px;
     border-radius: 14px;
@@ -3487,7 +3494,9 @@ textarea {
     display: grid;
     min-width: 0;
     min-height: 0;
+    height: 100%;
     grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
     background: #fbfaf8;
 }
 
@@ -3497,7 +3506,7 @@ textarea {
 
 .messenger-thread {
     display: flex;
-    min-height: 300px;
+    min-height: 0;
     flex-direction: column;
     gap: 12px;
     padding: 22px clamp(14px, 3vw, 30px);
@@ -3679,9 +3688,10 @@ textarea {
 
 @media (max-width: 768px) {
     .messenger-shell {
-        min-height: 70dvh;
+        height: min(680px, max(420px, calc(100dvh - 190px)));
+        min-height: 0;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(360px, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
         border-radius: 18px;
     }
 
@@ -3697,10 +3707,14 @@ textarea {
     }
 
     .messenger-contact-list {
+        flex: 0 0 68px;
+        height: 68px;
+        min-height: 0;
         flex-direction: row;
         padding: 8px 10px 12px;
         overflow-x: auto;
         overflow-y: hidden;
+        scrollbar-width: thin;
     }
 
     .messenger-contact {
@@ -3715,7 +3729,7 @@ textarea {
     }
 
     .messenger-thread {
-        min-height: 300px;
+        min-height: 0;
         padding: 16px 12px;
     }
 
