@@ -162,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_order'])) {
         </aside>
 
         <!-- Main Content -->
-        <main class="main-content">
+        <main class="main-content<?= $page === 'messages' ? ' messages-page-content' : '' ?>">
             <div class="dashboard-mobile-header">
                 <button class="dashboard-menu-toggle" type="button" aria-expanded="false" aria-controls="dashboard-sidebar" aria-label="Open navigation menu">
                     <span></span><span></span><span></span>
@@ -574,7 +574,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_order'])) {
             <!-- MESSAGES -->
             <?php if ($page === 'messages'): ?>
             <div class="page-header">
-                <h1>Messages</h1>
+                <div class="page-heading">
+                    <h1>Messages</h1>
+                    <p>Stay connected with customers and your team.</p>
+                </div>
             </div>
             <?php if (isset($_GET['sent'])): ?>
             <div class="alert alert-success" role="status">Message sent.</div>
