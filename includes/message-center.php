@@ -7,11 +7,19 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
 <section class="messenger-shell" aria-label="Messages">
     <aside class="messenger-sidebar">
         <header class="messenger-sidebar-header">
-            <div>
+            <div class="messenger-sidebar-title">
                 <h2>Chats</h2>
-                <p>Stay connected with your team</p>
+                <p>Your conversations</p>
             </div>
-            <span class="messenger-online-indicator" aria-hidden="true"></span>
+            <label class="messenger-search">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <span class="sr-only">Search conversations</span>
+                <input type="search" placeholder="Search conversations" data-messenger-search autocomplete="off">
+            </label>
+            <div class="messenger-filter-tabs" role="group" aria-label="Filter conversations">
+                <button type="button" class="is-active" data-messenger-filter="all" aria-pressed="true">All</button>
+                <button type="button" data-messenger-filter="unread" aria-pressed="false">Unread</button>
+            </div>
         </header>
         <nav class="messenger-contact-list" aria-label="Conversations">
             <?php foreach ($messageContacts as $contact):
@@ -27,6 +35,8 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
                 $contactUrl = $messagePage . '?page=messages&with=' . $contactId;
             ?>
             <a class="messenger-contact<?= $isActiveContact ? ' is-active' : '' ?>"
+               data-contact-name="<?= htmlspecialchars(mb_strtolower($contactName), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+               data-unread="<?= (int) $contact['unread_count'] > 0 ? 'true' : 'false' ?>"
                href="<?= htmlspecialchars($contactUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
                <?= $isActiveContact ? 'aria-current="page"' : '' ?>>
                 <span class="messenger-avatar" aria-hidden="true"><?= htmlspecialchars($avatar, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
@@ -41,6 +51,8 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
             <?php endforeach; ?>
             <?php if ($messageContacts === []): ?>
             <p class="messenger-empty-contacts">No active contacts yet.</p>
+            <?php else: ?>
+            <p class="messenger-empty-contacts" data-messenger-no-results hidden>No conversations match your search.</p>
             <?php endif; ?>
         </nav>
     </aside>
@@ -63,7 +75,11 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
         </header>
         <div class="messenger-thread" role="log" aria-live="polite" aria-relevant="additions text">
             <?php if ($conversationMessages === []): ?>
-            <p class="messenger-empty-thread">This is the beginning of your conversation.</p>
+            <div class="messenger-empty-thread">
+                <span class="messenger-empty-icon" aria-hidden="true">✉</span>
+                <h3>Start the conversation</h3>
+                <p>Send <?= htmlspecialchars($activeContactName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?> a message to get things started.</p>
+            </div>
             <?php else: ?>
                 <?php foreach ($conversationMessages as $message):
                     $isOwnMessage = (int) $message['sender_id'] === (int) $user_id;
