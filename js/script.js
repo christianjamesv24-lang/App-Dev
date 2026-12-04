@@ -128,22 +128,16 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.messenger-sidebar').forEach(sidebar => {
         const search = sidebar.querySelector('[data-messenger-search]');
         const contacts = Array.from(sidebar.querySelectorAll('.messenger-contact'));
-        const filters = Array.from(sidebar.querySelectorAll('[data-messenger-filter]'));
         const noResults = sidebar.querySelector('[data-messenger-no-results]');
         if (!search || contacts.length === 0) return;
 
-        let activeFilter = 'all';
         const updateContacts = () => {
             const query = search.value.trim().toLowerCase();
             let visibleCount = 0;
 
             contacts.forEach(contact => {
                 const matchesSearch = (contact.dataset.contactName || '').includes(query);
-                const isUnread = contact.dataset.unread === 'true';
-                const matchesFilter = activeFilter === 'all'
-                    || (activeFilter === 'unread' && isUnread)
-                    || (activeFilter === 'read' && !isUnread);
-                contact.hidden = !matchesSearch || !matchesFilter;
+                contact.hidden = !matchesSearch;
                 if (!contact.hidden) visibleCount++;
             });
 
@@ -151,17 +145,6 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         search.addEventListener('input', updateContacts);
-        filters.forEach(filter => {
-            filter.addEventListener('click', () => {
-                activeFilter = filter.dataset.messengerFilter || 'all';
-                filters.forEach(option => {
-                    const isActive = option === filter;
-                    option.classList.toggle('is-active', isActive);
-                    option.setAttribute('aria-pressed', String(isActive));
-                });
-                updateContacts();
-            });
-        });
     });
 });
 
