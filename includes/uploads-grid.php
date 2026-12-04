@@ -5,7 +5,7 @@ $uploadsProducts = $conn->query("SELECT " . PRODUCT_COLUMNS . " FROM products OR
 ?>
 <?php while ($product = $uploadsProducts->fetch_assoc()): ?>
 <div class="upload-card" data-product-id="<?= (int) $product['id'] ?>">
-    <?= productImageAttributes($product) ?>
+    <img <?= productImageAttributes($product) ?>
     <div class="upload-info">
         <h4><?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?></h4>
         <p>₱<?= number_format($product['price'], 2) ?></p>
