@@ -1309,13 +1309,13 @@ function getProductImageUrl($product) {
     return '/api/products/' . (int) $product['id'] . '/image' . ($version !== '' ? '?v=' . $version : '');
 }
 
-function productImageAttributes($product) {
+function productImageMarkup($product) {
     $url = getProductImageUrl($product);
     $src = $url !== null ? $url : PRODUCT_IMAGE_PLACEHOLDER;
     $fallback = htmlspecialchars(PRODUCT_IMAGE_PLACEHOLDER, ENT_QUOTES, 'UTF-8');
     $alt = isset($product['name']) ? htmlspecialchars((string) $product['name'], ENT_QUOTES, 'UTF-8') : 'Product image';
 
-    return 'src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '" alt="' . $alt .
+    return '<img src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '" alt="' . $alt .
         '" onerror="this.onerror=null;this.src=\'' . $fallback . '\'">';
 }
 
