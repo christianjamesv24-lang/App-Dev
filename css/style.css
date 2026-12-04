@@ -4556,32 +4556,11 @@ body.dark-mode {
     color: var(--dashboard-muted);
 }
 
-.messenger-filter-tabs {
-    display: flex;
-    gap: 6px;
-}
-
-.messenger-filter-tabs button {
-    min-height: 34px;
-    padding: 6px 13px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
+.messenger-recipient-hint {
+    margin: -4px 0 0;
     color: var(--dashboard-muted);
-    font-size: .82rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background-color .18s ease, color .18s ease;
-}
-
-.messenger-filter-tabs button:hover {
-    background: var(--dashboard-surface-muted);
-    color: var(--dashboard-text);
-}
-
-.messenger-filter-tabs button.is-active {
-    background: rgba(139, 105, 20, .12);
-    color: var(--primary);
+    font-size: .9rem;
+    font-weight: 650;
 }
 
 .messenger-contact-list {
@@ -4789,11 +4768,6 @@ body.dark-mode {
     color: var(--dashboard-text);
 }
 
-.dark-mode .messenger-filter-tabs button.is-active {
-    background: rgba(212, 165, 116, .16);
-    color: #e7bd7e;
-}
-
 .dark-mode .messenger-bubble {
     border-color: var(--dashboard-border);
     background: #303438;
@@ -4854,11 +4828,6 @@ body.dark-mode {
 
     .messenger-search input {
         padding: 7px 0;
-    }
-
-    .messenger-filter-tabs button {
-        min-height: 30px;
-        padding: 4px 11px;
     }
 
     .messenger-contact-list {
