@@ -4635,6 +4635,10 @@ body.dark-mode {
     font-weight: 750;
 }
 
+.messenger-back-to-contacts {
+    display: none;
+}
+
 .messenger-conversation-header p {
     margin-top: 3px;
     color: var(--dashboard-muted);
@@ -4801,12 +4805,11 @@ body.dark-mode {
 
     .messages-page-content > .messenger-shell {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
     }
 
     .messenger-sidebar {
         border-right: 0;
-        border-bottom: 1px solid var(--dashboard-border);
     }
 
     .messenger-sidebar-header {
@@ -4831,18 +4834,19 @@ body.dark-mode {
     }
 
     .messenger-contact-list {
-        flex: 0 0 66px;
-        height: 66px;
-        flex-direction: row;
-        padding: 5px 8px 8px;
-        overflow-x: auto;
-        overflow-y: hidden;
+        flex: 1 1 0;
+        height: auto;
+        min-height: 0;
+        flex-direction: column;
+        padding: 8px;
+        overflow-x: hidden;
+        overflow-y: auto;
     }
 
     .messenger-contact {
-        min-width: 145px;
-        max-width: 190px;
-        padding: 7px 9px;
+        min-width: 0;
+        max-width: none;
+        padding: 10px;
     }
 
     .messenger-contact .messenger-avatar {
@@ -4853,6 +4857,40 @@ body.dark-mode {
     .messenger-conversation-header {
         min-height: 62px;
         padding: 9px 13px;
+    }
+
+    .messenger-shell:not(.has-active-conversation) .messenger-conversation {
+        display: none;
+    }
+
+    .messenger-shell.has-active-conversation .messenger-sidebar {
+        display: none;
+    }
+
+    .messenger-shell.has-active-conversation .messenger-conversation {
+        display: grid;
+        min-height: 0;
+    }
+
+    .messenger-back-to-contacts {
+        display: inline-flex;
+        min-height: 42px;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 7px;
+        padding: 0 10px;
+        border: 1px solid var(--dashboard-border);
+        border-radius: 12px;
+        color: var(--dashboard-text);
+        font-size: .9rem;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .dark-mode .messenger-back-to-contacts {
+        border-color: var(--dashboard-border);
+        background: var(--dashboard-surface-muted);
+        color: var(--dashboard-text);
     }
 
     .messenger-thread {
