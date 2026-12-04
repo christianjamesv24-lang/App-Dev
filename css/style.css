@@ -4556,6 +4556,31 @@ body.dark-mode {
     color: var(--dashboard-muted);
 }
 
+.messenger-recipient-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--dashboard-muted);
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+.messenger-recipient-picker select {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--dashboard-border);
+    border-radius: 12px;
+    background: var(--dashboard-surface-muted);
+    color: var(--dashboard-text);
+    font: inherit;
+}
+
+.messenger-recipient-picker select:disabled {
+    cursor: not-allowed;
+    opacity: .7;
+}
+
 .messenger-filter-tabs {
     display: flex;
     gap: 6px;

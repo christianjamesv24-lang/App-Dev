@@ -16,6 +16,22 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
                 <span class="sr-only">Search conversations</span>
                 <input type="search" placeholder="Search conversations" data-messenger-search autocomplete="off">
             </label>
+            <label class="messenger-recipient-picker">
+                <span>Select recipient</span>
+                <select data-messenger-recipient <?= $messageContacts === [] ? 'disabled' : '' ?>>
+                    <option value="" disabled <?= $activeMessageContact === null ? 'selected' : '' ?>>Choose a recipient...</option>
+                    <?php foreach ($messageContacts as $recipient):
+                        $recipientId = (int) $recipient['id'];
+                        $recipientUrl = $messagePage . '?page=messages&with=' . $recipientId;
+                        $isSelectedRecipient = $activeMessageContact !== null
+                            && (int) $activeMessageContact['id'] === $recipientId;
+                    ?>
+                    <option value="<?= htmlspecialchars($recipientUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" <?= $isSelectedRecipient ? 'selected' : '' ?>>
+                        <?= htmlspecialchars((string) $recipient['fullname'] . ' (' . ucfirst((string) $recipient['role']) . ')', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
             <div class="messenger-filter-tabs" role="group" aria-label="Filter conversations">
                 <button type="button" class="is-active" data-messenger-filter="all" aria-pressed="true">All</button>
                 <button type="button" data-messenger-filter="unread" aria-pressed="false">Unread</button>
