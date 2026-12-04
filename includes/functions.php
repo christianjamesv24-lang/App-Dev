@@ -1306,7 +1306,7 @@ function getProductImageUrl($product) {
     }
 
     $version = isset($product['updated_at']) ? rawurlencode((string) $product['updated_at']) : '';
-    return '/api/products/' . (int) $product['id'] . '/image' . ($version !== '' ? '?v=' . $version : '');
+    return '/api/product-image.php?id=' . (int) $product['id'] . ($version !== '' ? '&v=' . $version : '');
 }
 
 function productImageMarkup($product) {
