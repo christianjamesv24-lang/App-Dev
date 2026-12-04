@@ -593,7 +593,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_order'])) {
                 $fullname = trim($_POST['fullname'] ?? '');
                 $birthdate = trim($_POST['birthdate'] ?? '');
                 $darkmode = isset($_POST['darkmode']) ? 1 : 0;
-                $anonymous = isset($_POST['anonymous']) ? 1 : 0;
 
                 if ($fullname === '') {
                     echo "<script>alert('Full name is required.'); window.location='assistant.php?page=settings';</script>";
@@ -607,11 +606,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_order'])) {
                 }
 
                 if ($birthdate === '') {
-                    $update_stmt = $conn->prepare("UPDATE users SET fullname = ?, birthdate = NULL, darkmode = ?, anonymous = ? WHERE id = ?");
-                    $update_stmt->bind_param('siii', $fullname, $darkmode, $anonymous, $user_id);
+                    $update_stmt = $conn->prepare("UPDATE users SET fullname = ?, birthdate = NULL, darkmode = ? WHERE id = ?");
+                    $update_stmt->bind_param('sii', $fullname, $darkmode, $user_id);
                 } else {
-                    $update_stmt = $conn->prepare("UPDATE users SET fullname = ?, birthdate = ?, darkmode = ?, anonymous = ? WHERE id = ?");
-                    $update_stmt->bind_param('ssiii', $fullname, $birthdate, $darkmode, $anonymous, $user_id);
+                    $update_stmt = $conn->prepare("UPDATE users SET fullname = ?, birthdate = ?, darkmode = ? WHERE id = ?");
+                    $update_stmt->bind_param('ssii', $fullname, $birthdate, $darkmode, $user_id);
                 }
 
                 if ($update_stmt->execute()) {
@@ -658,13 +657,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_order'])) {
                                 <label>Dark Mode</label>
                                 <div class="toggle-switch">
                                     <input type="checkbox" name="darkmode" <?= $user['darkmode'] ? 'checked' : '' ?>>
-                                    <span class="slider"></span>
-                                </div>
-                            </div>
-                            <div class="toggle-group">
-                                <label>Anonymous Mode</label>
-                                <div class="toggle-switch">
-                                    <input type="checkbox" name="anonymous" <?= $user['anonymous'] ? 'checked' : '' ?>>
                                     <span class="slider"></span>
                                 </div>
                             </div>
