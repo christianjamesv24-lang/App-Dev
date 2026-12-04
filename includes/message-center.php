@@ -4,7 +4,7 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
     $messagePage = 'customer.php';
 }
 ?>
-<section class="messenger-shell" aria-label="Messages">
+<section class="messenger-shell<?= $activeMessageContact !== null ? ' has-active-conversation' : '' ?>" aria-label="Messages">
     <aside class="messenger-sidebar">
         <header class="messenger-sidebar-header">
             <div class="messenger-sidebar-title">
@@ -63,6 +63,10 @@ if (!in_array($messagePage, ['admin.php', 'assistant.php', 'customer.php'], true
             }
         ?>
         <header class="messenger-conversation-header">
+            <a class="messenger-back-to-contacts" href="<?= htmlspecialchars($messagePage . '?page=messages', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="Back to conversations">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                <span>Chats</span>
+            </a>
             <span class="messenger-avatar" aria-hidden="true"><?= htmlspecialchars($activeAvatar, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
             <div>
                 <h2><?= htmlspecialchars($activeContactName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></h2>
