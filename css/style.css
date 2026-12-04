@@ -3754,6 +3754,7 @@ textarea {
 }
 
 body.dark-mode {
+    color-scheme: dark;
     --dashboard-canvas: #17191c;
     --dashboard-surface: #22262a;
     --dashboard-surface-muted: #292e32;
@@ -4904,5 +4905,73 @@ body.dark-mode {
     .messages-page-content > .page-header {
         margin-bottom: 6px;
         padding-bottom: 6px;
+    }
+}
+
+.order-tabs {
+    border: 1px solid var(--dashboard-border);
+    border-radius: 999px;
+    background: var(--dashboard-surface);
+}
+
+.order-tabs .tab-btn {
+    min-height: 48px;
+    padding: 10px 20px;
+    color: var(--dashboard-muted);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.order-tabs .tab-btn.active {
+    background: var(--primary);
+    color: #fff;
+}
+
+.order-tabs .tab-btn:hover:not(.active) {
+    background: var(--dashboard-surface-muted);
+    color: var(--dashboard-text);
+}
+
+.order-tabs .tab-btn:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+}
+
+.dark-mode .order-tabs .tab-btn:not(.active) {
+    color: var(--dashboard-text);
+}
+
+.dark-mode .order-tabs .tab-btn.active {
+    background: var(--primary);
+    color: #fff;
+}
+
+.dark-mode .order-tabs .tab-btn:hover:not(.active) {
+    background: #303438;
+    color: #fff;
+}
+
+.dark-mode .order-tabs .tab-btn:focus-visible {
+    outline-color: #f4eee7;
+}
+
+@media (prefers-contrast: more) {
+    .order-tabs {
+        border: 2px solid #4a3520;
+    }
+
+    .dark-mode .order-tabs {
+        border-color: #f4eee7;
+    }
+
+    .dark-mode .order-tabs .tab-btn:not(.active) {
+        color: #fff;
+    }
+
+    .order-tabs .tab-btn:focus-visible {
+        outline-width: 4px;
     }
 }
