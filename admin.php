@@ -398,7 +398,7 @@ $siteContent = $page === 'content' ? getSiteContent(true) : [];
                 while ($product = $products->fetch_assoc()): 
                 ?>
                 <div class="product-card" data-name="<?= htmlspecialchars(mb_strtolower($product['name']), ENT_QUOTES, 'UTF-8') ?>">
-                    <img <?= productImageAttributes($product) ?>
+                    <?= productImageMarkup($product) ?>
                     <h4><?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?></h4>
                     <p class="price">₱<?= number_format($product['price'], 2) ?></p>
                     <span class="status <?= $product['status'] === 'available' ? 'available' : 'unavailable' ?>">
