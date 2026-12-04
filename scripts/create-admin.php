@@ -1,5 +1,7 @@
 <?php
 require_once dirname(__DIR__) . '/config.php';
+/** @var mysqli $conn */
+$conn = $GLOBALS['conn'];
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);

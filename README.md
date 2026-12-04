@@ -32,6 +32,19 @@ once. Deleting a user account now deactivates and anonymizes it while retaining
 order and review history. Password creation and reset require at least eight
 characters.
 
+After applying the schema and configuring the target database, provision the
+requested staff accounts from a trusted terminal with:
+
+```powershell
+php scripts/provision-staff-accounts.php
+```
+
+The script prompts for each password without echoing it, stores only password
+hashes, and never resets an existing account. It can be safely rerun when the
+three matching active accounts already exist; conflicting usernames or emails
+abort the transaction. Do not put these passwords in source control or deploy
+them through a public form.
+
 ## Deploy a free Render demo
 
 The root `render.yaml` defines a single Free Docker web service. It expects an

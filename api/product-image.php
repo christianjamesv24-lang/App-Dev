@@ -1,5 +1,7 @@
 <?php
 require_once dirname(__DIR__) . '/includes/functions.php';
+/** @var mysqli $conn */
+$conn = $GLOBALS['conn'];
 
 if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();

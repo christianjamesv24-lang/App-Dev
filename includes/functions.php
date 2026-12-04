@@ -87,6 +87,51 @@ function getCurrentUserRole() {
     return $_SESSION['role'] ?? null;
 }
 
+function getMessageContacts(int $userId): array {
+    global $conn;
+    $stmt = $conn->prepare(
+        'SELECT u.id, u.fullname, u.role,
+                MAX(m.created_at) AS last_message_at,
+                SUM(CASE WHEN m.receiver_id = ? AND m.is_read = 0 THEN 1 ELSE 0 END) AS unread_count
+         FROM users u
+         LEFT JOIN messages m
+           ON (m.sender_id = u.id AND m.receiver_id = ?)
+           OR (m.sender_id = ? AND m.receiver_id = u.id)
+         WHERE u.id != ? AND u.is_active = 1
+         GROUP BY u.id, u.fullname, u.role
+         ORDER BY last_message_at IS NULL, last_message_at DESC, u.fullname ASC'
+    );
+    $stmt->bind_param('iiii', $userId, $userId, $userId, $userId);
+    $stmt->execute();
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+function getConversationMessages(int $userId, int $contactId): array {
+    global $conn;
+    $stmt = $conn->prepare(
+        'SELECT m.id, m.sender_id, m.message, m.created_at, u.fullname AS sender_name
+         FROM messages m
+         JOIN users u ON u.id = m.sender_id
+         WHERE (m.sender_id = ? AND m.receiver_id = ?)
+            OR (m.sender_id = ? AND m.receiver_id = ?)
+         ORDER BY m.created_at DESC, m.id DESC
+         LIMIT 100'
+    );
+    $stmt->bind_param('iiii', $userId, $contactId, $contactId, $userId);
+    $stmt->execute();
+    return array_reverse($stmt->get_result()->fetch_all(MYSQLI_ASSOC));
+}
+
+function markConversationMessagesRead(int $userId, int $contactId): void {
+    global $conn;
+    $stmt = $conn->prepare(
+        'UPDATE messages SET is_read = 1
+         WHERE sender_id = ? AND receiver_id = ? AND is_read = 0'
+    );
+    $stmt->bind_param('ii', $contactId, $userId);
+    $stmt->execute();
+}
+
 /**
  * Get the dashboard path for an authenticated user with a recognized role.
  */
